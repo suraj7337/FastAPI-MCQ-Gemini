@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FastAPI Developer Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .option-card { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+        .option-card:hover:not(.disabled) { border-color: #059669; background-color: #ecfdf5; }
+        .correct { background-color: #dcfce7 !important; border-color: #10b981 !important; color: #064e3b !important; }
+        .incorrect { background-color: #fee2e2 !important; border-color: #ef4444 !important; color: #7f1d1d !important; }
+    </style>
+</head>
+<body class="bg-[#f0f9ff] min-h-screen">
+
+<div id="app" class="max-w-4xl mx-auto px-4 py-8">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+        <div>
+            <h1 class="text-3xl font-extrabold text-emerald-900 flex items-center gap-2">
+                <svg class="w-8 h-8 text-emerald-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>
+                FastAPI Master
+            </h1>
+            <p class="text-emerald-700/70 font-medium">Test your knowledge of high-performance Python APIs</p>
+        </div>
+        <div class="flex gap-2 bg-white p-1.5 rounded-xl shadow-sm border border-emerald-100">
+            <button onclick="changeLevel('Easy')" id="btn-Easy" class="level-btn px-4 py-2 rounded-lg text-sm font-bold transition-all bg-emerald-600 text-white">Easy</button>
+            <button onclick="changeLevel('Medium')" id="btn-Medium" class="level-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-600 hover:bg-slate-50">Medium</button>
+            <button onclick="changeLevel('Hard')" id="btn-Hard" class="level-btn px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-600 hover:bg-slate-50">Hard</button>
+        </div>
+    </div>
+
+    <!-- Stats Bar -->
+    <div class="grid grid-cols-3 gap-4 mb-6">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-emerald-50 border-b-4 border-b-emerald-200">
+            <span class="block text-xs font-bold text-slate-400 uppercase tracking-wider">Tier</span>
+            <span id="current-level-display" class="text-lg font-bold text-slate-800">Easy</span>
+        </div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-emerald-50 border-b-4 border-b-emerald-500">
+            <span class="block text-xs font-bold text-slate-400 uppercase tracking-wider">Score</span>
+            <span id="score-display" class="text-lg font-bold text-emerald-600">0/25</span>
+        </div>
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-emerald-50 border-b-4 border-b-emerald-200">
+            <span class="block text-xs font-bold text-slate-400 uppercase tracking-wider">Progress</span>
+            <span id="progress-display" class="text-lg font-bold text-slate-800">1/25</span>
+        </div>
+    </div>
+
+    <!-- Quiz Area -->
+    <div id="quiz-container" class="bg-white rounded-3xl shadow-xl shadow-emerald-200/20 border border-emerald-50 p-8 min-h-[420px] flex flex-col justify-center">
+    </div>
+
+    <!-- Footer Actions -->
+    <div class="mt-8 flex justify-between items-center">
+        <button onclick="resetLevel()" class="text-emerald-600 font-semibold hover:underline decoration-2 underline-offset-4">Reset Level</button>
+        <button id="next-btn" onclick="nextQuestion()" class="hidden bg-emerald-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-200">Next Question →</button>
+    </div>
+</div>
+
+<script type="module">
+import {quizData} from "./quizQuestion.js"
+
+let currentLevel = 'Easy';
+let currentIndex = 0;
+let score = 0;
+let answered = false;
+
+window.renderQuestion = function() {
+    const q = quizData[currentLevel][currentIndex];
+    const container = document.getElementById('quiz-container');
+    const nextBtn = document.getElementById('next-btn');
+    
+    nextBtn.classList.add('hidden');
+    answered = false;
+
+    container.innerHTML = `
+        <div class="animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <div class="mb-4 inline-block px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs font-bold uppercase tracking-widest">
+                Question ${currentIndex + 1}
+            </div>
+            <h2 class="text-xl md:text-2xl font-bold text-slate-800 mb-8 leading-tight">${q.q}</h2>
+            <div class="grid gap-4">
+                ${q.o.map((opt, i) => `
+                    <button onclick="checkAnswer(${i})" class="option-card w-full text-left p-5 rounded-2xl border-2 border-slate-100 font-semibold text-slate-600 hover:text-emerald-600 flex justify-between items-center group">
+                        <span>${opt}</span>
+                        <div class="h-6 w-6 rounded-full border-2 border-slate-200 group-hover:border-emerald-400"></div>
+                    </button>
+                `).join('')}
+            </div>
+        </div>
+    `;
+    updateStats();
+}
+
+window.checkAnswer = function(index) {
+    if (answered) return;
+    answered = true;
+    
+    const q = quizData[currentLevel][currentIndex];
+    const options = document.querySelectorAll('.option-card');
+    const nextBtn = document.getElementById('next-btn');
+
+    options.forEach((btn, i) => {
+        btn.classList.add('disabled', 'cursor-default');
+        if (i === q.a) {
+            btn.classList.add('correct');
+            btn.querySelector('div').innerHTML = '✓';
+            btn.querySelector('div').classList.add('bg-emerald-500', 'border-emerald-500', 'text-white', 'flex', 'items-center', 'justify-center', 'text-xs');
+        } else if (i === index) {
+            btn.classList.add('incorrect');
+            btn.querySelector('div').innerHTML = '✕';
+            btn.querySelector('div').classList.add('bg-red-500', 'border-red-500', 'text-white', 'flex', 'items-center', 'justify-center', 'text-xs');
+        }
+    });
+
+    if (index === q.a) score++;
+    
+    updateStats();
+    nextBtn.classList.remove('hidden');
+}
+
+window.nextQuestion = function() {
+    if (currentIndex < 24) {
+        currentIndex++;
+        renderQuestion();
+    } else {
+        showResults();
+    }
+}
+
+window.showResults = function() {
+    const container = document.getElementById('quiz-container');
+    const percentage = (score / 25) * 100;
+    let feedback = percentage >= 90 ? "FastAPI Legend! ⚡" : (percentage >= 65 ? "Great Async Knowledge! 🌀" : "Needs More Async! 🐢");
+    
+    container.innerHTML = `
+        <div class="text-center py-8">
+            <div class="inline-flex items-center justify-center w-24 h-24 rounded-full bg-emerald-100 text-emerald-600 mb-6">
+                <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+            </div>
+            <h2 class="text-3xl font-bold text-slate-900 mb-2">${feedback}</h2>
+            <p class="text-slate-500 mb-8 font-medium">Performance Report: You answered ${score} of 25 correctly on ${currentLevel} difficulty.</p>
+            <div class="flex flex-col gap-3 max-w-xs mx-auto">
+                <button onclick="resetLevel()" class="w-full bg-emerald-600 text-white py-4 rounded-2xl font-bold shadow-lg shadow-emerald-200 hover:bg-emerald-700 transition-colors">Retry Tier</button>
+                <button onclick="moveToNextLevel()" class="w-full bg-white text-emerald-600 border-2 border-emerald-100 py-4 rounded-2xl font-bold hover:bg-emerald-50 transition-colors">Next Difficulty</button>
+            </div>
+        </div>
+    `;
+    document.getElementById('next-btn').classList.add('hidden');
+}
+
+window.updateStats = function() {
+    document.getElementById('score-display').innerText = `${score}/25`;
+    document.getElementById('progress-display').innerText = `${currentIndex + 1}/25`;
+    document.getElementById('current-level-display').innerText = currentLevel;
+}
+
+window.changeLevel = function(level) {
+    currentLevel = level;
+    currentIndex = 0;
+    score = 0;
+    
+    document.querySelectorAll('.level-btn').forEach(btn => {
+        btn.classList.remove('bg-emerald-600', 'text-white');
+        btn.classList.add('text-slate-600', 'hover:bg-slate-50');
+    });
+    
+    const activeBtn = document.getElementById(`btn-${level}`);
+    activeBtn.classList.remove('text-slate-600', 'hover:bg-slate-50');
+    activeBtn.classList.add('bg-emerald-600', 'text-white');
+    
+    renderQuestion();
+}
+
+window.resetLevel = function() {
+    currentIndex = 0;
+    score = 0;
+    renderQuestion();
+}
+
+window.moveToNextLevel = function() {
+    if (currentLevel === 'Easy') changeLevel('Medium');
+    else if (currentLevel === 'Medium') changeLevel('Hard');
+    else changeLevel('Easy');
+}
+
+renderQuestion();
+</script>
+
+</body>
+</html>
